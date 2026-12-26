@@ -94,34 +94,4 @@ if ($response.StatusCode -eq 200) {
     throw 'Cannot verify approved project visibility; no source submitted.'
 }
 if ($VerifyRemoteOnly) { Write-Host 'Existing project identity, visibility and quality gate verified; no source submitted.'; return }
-if ($kind -ne 'dotnet') { throw 'CLI projects must use the pinned official scan action after remote verification.' }
-function Invoke-DotNet {
-    & dotnet @args
-    if ($LASTEXITCODE -ne 0) { throw "Sonar build or test command failed ($LASTEXITCODE)." }
-}
-$tools = Join-Path $root 'artifacts/sonar-tools'
-Push-Location $root
-try {
-    Invoke-DotNet tool install dotnet-sonarscanner --version $target.scannerVersion --tool-path $tools
-    $scanner = Join-Path $tools $(if ($IsWindows) { 'dotnet-sonarscanner.exe' } else { 'dotnet-sonarscanner' })
-    $begin = @('begin', "/k:$($target.projectKey)", "/d:sonar.host.url=$url", "/d:sonar.projectBaseDir=$root",
-        "/d:sonar.token=$env:SONAR_TOKEN", '/d:sonar.qualitygate.wait=true', '/d:sonar.qualitygate.timeout=600',
-        '/d:sonar.cs.opencover.reportsPaths=TestResults/sonar/**/coverage.opencover.xml',
-        '/d:sonar.cs.vstest.reportsPaths=TestResults/sonar/**/*.trx',
-        "/d:sonar.inclusions=$($target.sourceInclusions)", "/d:sonar.exclusions=$($target.sourceExclusions)")
-    if ($target.service -eq 'cloud') { $begin += "/o:$($target.organization)" }
-    # Never print scanner arguments or enable verbose logging; the official OIDC action masks its token.
-    & $scanner @begin
-    if ($LASTEXITCODE -ne 0) { throw 'SonarScanner begin failed.' }
-    $properties = @()
-    if ($target.sourceCoverageBuild -eq $true) { $properties += '-p:CoverageBuild=true' }
-    Invoke-DotNet build $solution -c Release --no-incremental --disable-build-servers @properties
-    if ($target.coverageSettings) {
-        Invoke-DotNet test $solution -c Release --no-build @properties --collect 'XPlat Code Coverage' --settings $target.coverageSettings --results-directory TestResults/sonar --logger trx
-        if (@(Get-ChildItem TestResults/sonar -Recurse -Filter coverage.opencover.xml).Count -eq 0) { throw 'No OpenCover coverage report was produced.' }
-    }
-    & $scanner end "/d:sonar.token=$env:SONAR_TOKEN"
-    if ($LASTEXITCODE -ne 0) { throw 'SonarQube analysis or quality gate failed, timed out, or could not complete.' }
-} finally {
-    Pop-Location
-}
+throw 'CLI projects must use the pinned official scan action after remote verification.'

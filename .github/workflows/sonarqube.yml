@@ -39,6 +39,13 @@ jobs:
         run: dotnet restore tests/Grammar.Consumer --source artifacts/feed --source https://api.nuget.org/v3/index.json
       - name: Consume package on .NET 8
         run: dotnet run --project tests/Grammar.Consumer -c Release --no-restore
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Measure actual PowerShell regression coverage
+        shell: pwsh
+        run: ./tests/PowerShell/Invoke-Coverage.ps1
       - name: Authenticate to the bound project without stored secrets
         id: sonar-auth
         uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1
@@ -64,5 +71,5 @@ jobs:
         if: always()
         with:
           name: sonar-test-results
-          path: TestResults/sonar/
+          path: TestResults/
           if-no-files-found: warn
