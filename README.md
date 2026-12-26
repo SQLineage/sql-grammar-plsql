@@ -26,3 +26,15 @@ java -jar antlr4-4.13.1-complete.jar -Dlanguage=CSharp -visitor -no-listener -Xe
 
 Review all four generated .cs files with the grammar change; omit .interp/.tokens files.
 Run consumers and downstream synonym, prediction-mode and memory tests. Preserve attribution.
+
+## Reproducible generation check
+
+Ordinary consumers still need neither Java nor ANTLR. Maintainers and CI can run
+`./scripts/Test-Regeneration.ps1 -Download` with Java 17 on PATH, or supply an
+existing `-AntlrJar`. The explicit download uses the official ANTLR distribution
+over HTTPS and verifies the pinned SHA256 before executing it. Generation writes
+only ignored `artifacts/regeneration/` files and compares all four C# outputs
+against the committed sources, normalizing platform line endings only. The
+separate `Verify-Sources.ps1` still enforces original exact-byte provenance.
+CI checks regeneration on Linux and Windows and retains its review artifacts.
+Neither this check nor the normal package consumer publishes a package.
