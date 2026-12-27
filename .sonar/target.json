@@ -1,0 +1,19 @@
+{
+  "approved": true,
+  "service": "cloud",
+  "plan": "free",
+  "hostUrl": "https://sonarcloud.io",
+  "organization": "sqlineage",
+  "projectKey": "SQLineage_sql-grammar-plsql",
+  "qualityGateName": "Sonar way",
+  "scannerVersion": "8.5.0.16571",
+  "scannerKind": "cli",
+  "authMode": "github-oidc",
+  "repository": "SQLineage/sql-grammar-plsql",
+  "expectedVisibility": "public",
+  "mainBranch": "main",
+  "pullRequestAnalysisSupported": true,
+  "sourceCoverageBuild": false,
+  "sourceExclusions": "artifacts/**,**/bin/**,**/obj/**,**/Generated/**,**/node_modules/**,**/dist/**,**/coverage/**,site/vendor/**,site/public/**,**/*.test.*,site/src/test/**,TestResults/**,.sonarqube/**,.scannerwork/**",
+  "sourceInclusions": "scripts/**,.github/workflows/**"
+}

@@ -1,0 +1,4 @@
+src/**/Generated/*.cs -whitespace
+
+scripts/*.ps1 text eol=lf
+.github/workflows/ci.yml text eol=lf

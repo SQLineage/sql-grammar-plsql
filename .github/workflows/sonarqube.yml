@@ -1,0 +1,75 @@
+# Approved Cloud Free destination. OIDC activation is a separate organization-owner step.
+name: SonarQube quality gate
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sonar-quality-gate:
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require an approved SonarQube destination
+        shell: pwsh
+        run: ./scripts/Run-SonarAnalysis.ps1 -ValidateConfigurationOnly
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Verify preserved source bytes
+        shell: pwsh
+        run: ./scripts/Verify-Sources.ps1
+      - name: Build and pack locally
+        run: dotnet pack src/SQLineage.Grammar.PlSql -c Release -o artifacts/feed
+      - name: Verify package license and attribution
+        shell: pwsh
+        run: ./scripts/Verify-PackageLicense.ps1
+      - name: Restore independent consumer
+        run: dotnet restore tests/Grammar.Consumer --source artifacts/feed --source https://api.nuget.org/v3/index.json
+      - name: Consume package on .NET 8
+        run: dotnet run --project tests/Grammar.Consumer -c Release --no-restore
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Measure actual PowerShell regression coverage
+        shell: pwsh
+        run: ./tests/PowerShell/Invoke-Coverage.ps1
+      - name: Authenticate to the bound project without stored secrets
+        id: sonar-auth
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1
+        with:
+          project-key: SQLineage_sql-grammar-plsql
+          sonar-region: eu
+          export-env: false
+      - name: Verify existing project visibility and gate
+        shell: pwsh
+        env:
+          SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
+          SONAR_AUTH_ORGANIZATION: ${{ steps.sonar-auth.outputs.organization }}
+          SONAR_AUTH_PROJECT_KEY: ${{ steps.sonar-auth.outputs.project-key }}
+          SONAR_AUTH_REGION: ${{ steps.sonar-auth.outputs.sonar-region }}
+        run: ./scripts/Run-SonarAnalysis.ps1 -VerifyRemoteOnly
+      - name: Analyze maintained scripts and workflows and wait for the gate
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
+        env:
+          SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
+        with:
+          scannerVersion: 8.5.0.16571
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sonar-test-results
+          path: TestResults/
+          if-no-files-found: warn
